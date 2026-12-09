@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telco Recharge Simulator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-name">Telco Recharge Simulator</span>
+        <span class="brand-sub">Consola de líneas prepago</span>
+      </div>
+      <div id="tariffs-bar" class="tariffs-bar" aria-label="Tarifario activo">
+        <span class="muted">Cargando tarifas...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel search-panel">
+      <form id="search-form" class="search-form" novalidate>
+        <div class="field field-mode">
+          <label for="search-mode">Buscar por</label>
+          <select id="search-mode" name="mode">
+            <option value="id">ID de cliente</option>
+            <option value="documentNumber">Documento</option>
+            <option value="msisdn">Número (MSISDN)</option>
+          </select>
+        </div>
+
+        <div class="field field-query">
+          <label for="search-value">Valor</label>
+          <input
+            id="search-value"
+            name="value"
+            type="text"
+            placeholder="Ej. 1"
+            autocomplete="off"
+            required
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="search-btn">Consultar</button>
+      </form>
+
+      <div class="quick-links">
+        <span class="muted">Datos semilla:</span>
+        <button type="button" class="link-btn" data-mode="id" data-value="1">ID 1 (Ana)</button>
+        <button type="button" class="link-btn" data-mode="id" data-value="2">ID 2 (Carlos)</button>
+        <button type="button" class="link-btn" data-mode="msisdn" data-value="50370004444">50370004444 (Bloqueado)</button>
+        <button type="button" class="link-btn" data-mode="documentNumber" data-value="06123456-3">Doc 06123456-3</button>
+      </div>
+
+      <div id="search-error" class="alert alert-error hidden" role="alert"></div>
+    </section>
+
+    <div id="empty-state" class="empty-state">
+      Consulta un cliente por ID, documento o número de línea para ver sus saldos, aplicar recargas y simular consumos.
+    </div>
+
+    <div id="workspace" class="workspace hidden">
+      <section class="panel customer-panel">
+        <div class="panel-header">
+          <div>
+            <h1 id="customer-name" class="customer-name"></h1>
+            <div class="customer-meta">
+              <span>ID: <strong id="customer-id" class="mono"></strong></span>
+              <span>Documento: <strong id="customer-doc" class="mono"></strong></span>
+              <span>Correo: <strong id="customer-email"></strong></span>
+            </div>
+          </div>
+          <span id="customer-status" class="badge"></span>
+        </div>
+
+        <div class="lines-section">
+          <div class="section-label">Líneas asociadas</div>
+          <div id="lines-grid" class="lines-grid"></div>
+        </div>
+      </section>
+
+      <section id="line-workspace" class="operations-layout hidden">
+        <div class="operations-grid">
+          <div class="panel">
+            <div class="panel-header compact">
+              <h2>Recarga</h2>
+              <span id="recharge-msisdn" class="mono muted"></span>
+            </div>
+
+            <form id="recharge-form" class="op-form" novalidate>
+              <div class="field">
+                <label for="recharge-type">Tipo de recarga</label>
+                <select id="recharge-type" name="rechargeType">
+                  <option value="BALANCE_USD">Saldo en USD (BALANCE_USD)</option>
+                  <option value="DATA_MB">Paquete en MB (DATA_MB)</option>
+                  <option value="DATA_GB">Paquete en GB (DATA_GB)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="recharge-amount" id="recharge-amount-label">Monto (USD)</label>
+                <input
+                  id="recharge-amount"
+                  name="amountInput"
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  required
+                >
+                <div id="recharge-hint" class="field-hint"></div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="recharge-submit">Aplicar recarga</button>
+            </form>
+
+            <div id="recharge-feedback" class="feedback hidden" aria-live="polite"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header compact">
+              <h2>Simular consumo</h2>
+              <span id="simulate-msisdn" class="mono muted"></span>
+            </div>
+
+            <form id="simulate-form" class="op-form" novalidate>
+              <div class="field">
+                <label for="simulate-type">Tipo de consumo</label>
+                <select id="simulate-type" name="transactionType">
+                  <option value="CALL_MIN">Llamada — minutos (CALL_MIN)</option>
+                  <option value="SMS">Mensajes — unidades (SMS)</option>
+                  <option value="NAVIGATION_MB">Navegación — MB (NAVIGATION_MB)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="simulate-quantity" id="simulate-quantity-label">Cantidad (minutos)</label>
+                <input
+                  id="simulate-quantity"
+                  name="quantity"
+                  type="number"
+                  step="1"
+                  placeholder="1"
+                  required
+                >
+                <div id="simulate-hint" class="field-hint"></div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="simulate-submit">Simular consumo</button>
+            </form>
+
+            <div id="simulate-feedback" class="feedback hidden" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <section class="panel history-panel">
+          <div class="history-header">
+            <div class="tabs" role="tablist">
+              <button type="button" class="tab active" data-tab="transactions" role="tab" aria-selected="true">
+                Historial de consumos <span id="tx-count" class="tab-count">0</span>
+              </button>
+              <button type="button" class="tab" data-tab="recharges" role="tab" aria-selected="false">
+                Historial de recargas <span id="rc-count" class="tab-count">0</span>
+              </button>
+            </div>
+            <button type="button" class="btn btn-ghost" id="refresh-history">Actualizar</button>
+          </div>
+
+          <div id="tab-transactions" class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tipo</th>
+                  <th class="num">Cantidad</th>
+                  <th class="num">Cobro USD</th>
+                  <th class="num">Datos MB</th>
+                  <th>Estado</th>
+                  <th>Motivo</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody id="tx-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="tab-recharges" class="table-wrap hidden">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tipo</th>
+                  <th class="num">Entrada</th>
+                  <th class="num">Acreditado USD</th>
+                  <th class="num">Acreditado MB</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody id="rc-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
