@@ -2,6 +2,7 @@ package com.telco.recharge.web.dto;
 
 import com.telco.recharge.domain.RechargeType;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import java.math.BigDecimal;
 
@@ -11,5 +12,6 @@ import java.math.BigDecimal;
  */
 public record RechargeRequest(
         @NotNull(message = "rechargeType is required") RechargeType rechargeType,
-        @NotNull(message = "amountInput is required") BigDecimal amountInput) {
+        @NotNull(message = "amountInput is required")
+        @Positive(message = "amountInput must be greater than zero") BigDecimal amountInput) {
 }

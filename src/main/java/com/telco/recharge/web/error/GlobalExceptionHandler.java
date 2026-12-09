@@ -3,6 +3,7 @@ package com.telco.recharge.web.error;
 import com.telco.recharge.service.BalanceNotFoundException;
 import com.telco.recharge.service.CustomerNotFoundException;
 import com.telco.recharge.service.LineNotFoundException;
+import com.telco.recharge.service.OperationNotAllowedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({CustomerNotFoundException.class, LineNotFoundException.class, BalanceNotFoundException.class})
     public ResponseEntity<ApiError> handleNotFound(RuntimeException exception, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(OperationNotAllowedException.class)
+    public ResponseEntity<ApiError> handleConflict(OperationNotAllowedException exception, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, exception.getMessage(), request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
