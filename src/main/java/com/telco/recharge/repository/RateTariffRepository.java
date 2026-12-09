@@ -28,7 +28,7 @@ public class RateTariffRepository {
     public RateTariff findByTransactionType(TransactionType transactionType) {
         List<RateTariff> found = jdbcTemplate.query(
                 "SELECT id, transaction_type, unit_label, cost_usd, active FROM rate_tariffs "
-                        + "WHERE transaction_type = ?",
+                        + "WHERE transaction_type = ? AND active = 1",
                 ROW_MAPPER, transactionType.name());
         return found.isEmpty() ? null : found.getFirst();
     }

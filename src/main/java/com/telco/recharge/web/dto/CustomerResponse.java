@@ -40,7 +40,9 @@ public record CustomerResponse(
                         view.line().lineStatus().name(),
                         view.line().primary(),
                         view.line().activatedAt(),
-                        new BalanceDto(view.balance().balanceUsd(), view.balance().dataMb(),
+                        view.balance() == null ? null : new BalanceDto(
+                                view.balance().balanceUsd(),
+                                view.balance().dataMb(),
                                 view.balance().updatedAt())))
                 .toList();
         return new CustomerResponse(

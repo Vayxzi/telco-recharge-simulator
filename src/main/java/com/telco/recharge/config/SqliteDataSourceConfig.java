@@ -30,10 +30,11 @@ public class SqliteDataSourceConfig {
 
         HikariConfig config = new HikariConfig();
         config.setPoolName("telco-sqlite-pool");
-        config.setJdbcUrl("jdbc:sqlite:" + databaseFile);
+        config.setJdbcUrl("jdbc:sqlite:" + databaseFile + "?journal_mode=WAL&busy_timeout=5000&foreign_keys=ON");
         config.setDriverClassName("org.sqlite.JDBC");
         config.setMaximumPoolSize(properties.poolSize());
         config.setMinimumIdle(1);
+        config.setConnectionInitSql("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
 
         log.info("Using SQLite database file {}", databaseFile);
         return new HikariDataSource(config);
