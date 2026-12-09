@@ -11,6 +11,7 @@ import com.telco.recharge.support.Timestamps;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 /**
  * Applies balance and data recharges to a phone line.
@@ -21,6 +22,8 @@ import java.math.BigDecimal;
  */
 @Service
 public class RechargeService {
+
+    private static final BigDecimal MB_PER_GB = BigDecimal.valueOf(1024);
 
     private final PhoneLineRepository lines;
     private final LineBalanceRepository balances;
@@ -47,15 +50,17 @@ public class RechargeService {
 
         switch (rechargeType) {
             case BALANCE_USD -> {
-                convertedUsd = amountInput;
-                newBalanceUsd = balance.balanceUsd().add(amountInput);
+                convertedUsd = amountInput.setScale(2, RoundingMode.HALF_UP);
+                newBalanceUsd = balance.balanceUsd()
+                        .add(convertedUsd)
+                        .setScale(2, RoundingMode.HALF_UP);
             }
             case DATA_MB -> {
                 convertedMb = amountInput;
                 newDataMb = balance.dataMb() + amountInput.longValue();
             }
             case DATA_GB -> {
-                convertedMb = amountInput.multiply(BigDecimal.valueOf(1000));
+                convertedMb = amountInput.multiply(MB_PER_GB);
                 newDataMb = balance.dataMb() + convertedMb.longValue();
             }
         }

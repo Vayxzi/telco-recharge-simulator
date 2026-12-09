@@ -14,6 +14,7 @@ import com.telco.recharge.support.Timestamps;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 /**
@@ -53,32 +54,33 @@ public class UsageSimulationService {
             throw new IllegalStateException("No tariff configured for " + transactionType);
         }
 
-        BigDecimal newBalanceUsd = balance.balanceUsd();
+        BigDecimal currentBalanceUsd = balance.balanceUsd().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal newBalanceUsd = currentBalanceUsd;
         long newDataMb = balance.dataMb();
-        BigDecimal chargedUsd = BigDecimal.ZERO;
+        BigDecimal chargedUsd = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal dataMbConsumed = BigDecimal.ZERO;
 
         switch (transactionType) {
             case CALL_MIN, SMS -> {
                 BigDecimal charge = calculator.charge(tariff, quantity);
-                if (charge.compareTo(balance.balanceUsd()) > 0) {
-                    return rejected(line, transactionType, quantity, balance);
+                if (charge.compareTo(currentBalanceUsd) > 0) {
+                    return rejected(line, transactionType, quantity, currentBalanceUsd, balance.dataMb());
                 }
                 chargedUsd = charge;
-                newBalanceUsd = balance.balanceUsd().subtract(charge);
+                newBalanceUsd = currentBalanceUsd.subtract(charge).setScale(2, RoundingMode.HALF_UP);
             }
             case NAVIGATION_MB -> {
                 long requestedMb = quantity.longValue();
                 long fromPackage = Math.min(balance.dataMb(), requestedMb);
                 long excessMb = requestedMb - fromPackage;
                 BigDecimal charge = calculator.charge(tariff, BigDecimal.valueOf(excessMb));
-                if (charge.compareTo(balance.balanceUsd()) > 0) {
-                    return rejected(line, transactionType, quantity, balance);
+                if (charge.compareTo(currentBalanceUsd) > 0) {
+                    return rejected(line, transactionType, quantity, currentBalanceUsd, balance.dataMb());
                 }
                 chargedUsd = charge;
                 dataMbConsumed = BigDecimal.valueOf(requestedMb);
                 newDataMb = balance.dataMb() - fromPackage;
-                newBalanceUsd = balance.balanceUsd().subtract(charge);
+                newBalanceUsd = currentBalanceUsd.subtract(charge).setScale(2, RoundingMode.HALF_UP);
             }
         }
 
@@ -94,10 +96,30 @@ public class UsageSimulationService {
     private UsageSimulationResult rejected(PhoneLine line,
                                            TransactionType transactionType,
                                            BigDecimal quantity,
-                                           LineBalance balance) {
+                                           BigDecimal currentBalanceUsd,
+                                           long currentDataMb) {
         String reason = "INSUFFICIENT_BALANCE";
-        return new UsageSimulationResult(0L, line.msisdn(), transactionType, quantity,
-                BigDecimal.ZERO, BigDecimal.ZERO, TransactionStatus.REJECTED, reason,
-                balance.balanceUsd(), balance.dataMb(), Timestamps.parse(Timestamps.now()));
+        BigDecimal zeroUsd = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        long transactionId = transactions.insert(
+                line.id(),
+                transactionType,
+                quantity,
+                zeroUsd,
+                BigDecimal.ZERO,
+                TransactionStatus.REJECTED,
+                reason);
+
+        return new UsageSimulationResult(
+                transactionId,
+                line.msisdn(),
+                transactionType,
+                quantity,
+                zeroUsd,
+                BigDecimal.ZERO,
+                TransactionStatus.REJECTED,
+                reason,
+                currentBalanceUsd,
+                currentDataMb,
+                Timestamps.parse(Timestamps.now()));
     }
 }
